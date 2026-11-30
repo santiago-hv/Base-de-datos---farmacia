@@ -1,0 +1,132 @@
+# Sistema de la cadena de farmacias FarmaVida
+
+Taller de Base de Datos, Fase 4, Parte II. Interfaces del sistema sobre la base `cadena_farmacias` de la Fase 3.
+
+- **Backend:** Node.js + Express, conectado a PostgreSQL con `pg`.
+- **Frontend:** React (Vite), con el diseño del prototipo.
+- **Base de datos:** la misma de la Fase 3. No se modificó ninguna tabla, columna ni trigger, solo el código de 4 funciones de bitácora (ver *Ajustes a la base*).
+
+## Puesta en marcha
+
+Requisitos: PostgreSQL con la base `cadena_farmacias` restaurada y Node.js 18 o superior.
+
+1. **Ajustes a la base (una sola vez).** En pgAdmin, abre el Query Tool sobre `cadena_farmacias` y ejecuta:
+   - `database/04_ajustes_bitacoras.sql`: **obligatorio**.
+1. **Configuración.** En la carpeta `backend`, copia `.env.example` como `.env` y escribe la contraseña de PostgreSQL en `DB_PASSWORD`.
+2. **Instalar y ejecutar** (desde una terminal):
+
+   ```
+   cd backend
+   npm install
+   npm start
+   ```
+
+3. Abre **http://localhost:3000** en el navegador.
+
+El frontend ya viene compilado en `frontend/dist`, y el backend lo sirve en el mismo puerto. Si modificas el frontend, vuelve a compilarlo:
+
+```
+cd frontend
+npm install
+npm run build
+```
+
+Para desarrollar con recarga automática, usa dos terminales: `npm run dev` en `backend` y `npm run dev` en `frontend`. Después abre http://localhost:5173.
+
+## Usuarios para probar
+
+Son los usuarios de los datos de prueba. Las contraseñas están cifradas con SHA-256 en la tabla `usuario`.
+
+| Usuario | Contraseña | Rol | Farmacia |
+| --- | --- | --- | --- |
+| `admin` | `Admin2026*` | Administrador | Todas |
+| `mantonio` | `mantonio2026` | Encargado de Farmacia | FarmaVida Centro |
+| `dtorrico` | `dtorrico2026` | Cajero | FarmaVida Centro |
+| `avillarroel` | `avillarroel2026` | Encargado de Farmacia | FarmaVida Cala Cala |
+| `gclaros` | `gclaros2026` | Cajero | FarmaVida Cala Cala |
+
+El resto sigue el mismo patrón: el nombre de usuario más `2026`. El usuario `nvaca` está **inactivo** y no puede ingresar.
+
+## Qué ve cada rol
+
+- **Cajero:** Nueva venta, Historial de ventas, Inventario (solo lectura) y Clientes. Siempre trabaja con su farmacia.
+- **Encargado de farmacia:** lo del cajero, más Productos, Medicamentos, ajustes de Inventario, y Empleados y Turnos de su farmacia (solo lectura).
+- **Administrador:** todo, en todas las farmacias. Incluye Farmacias, Descuentos, Planillas, Usuarios y Bitácoras.
+
+La API también lo hace cumplir: un cajero que intente ver o registrar datos de otra farmacia recibe un error 403, aunque escriba la dirección a mano.
+
+## Pantallas y tablas que usan
+
+Para el informe: cada interfaz con las tablas de la base que utiliza.
+
+| Pantalla | Qué hace | Operaciones | Tablas |
+| --- | --- | --- | --- |
+| Iniciar sesión | Valida usuario y contraseña (SHA-256) y el estado activo | Consulta | usuario, rol, empleado, farmacia |
+| Nueva venta | Busca productos, arma la venta con descuentos vigentes y la registra en una transacción | Registro | venta, detalle_venta, producto, stock_existencia, cliente, empleado, descuento, descuento_producto |
+| Historial de ventas | Lista con filtros por farmacia, fechas, empleado y cliente, y detalle de cada venta | Consulta | venta, detalle_venta, producto, farmacia, empleado, cliente |
+| Productos | Catálogo con búsqueda y filtro por categoría | Registro, consulta, modificación, eliminación | producto, categoria, presentacion, medicamento |
+| Medicamentos | Producto + laboratorio + acción terapéutica + monodrogas, guardados juntos | Registro, consulta, modificación, eliminación | producto, medicamento, laboratorio, monodroga, composicion_medicamento |
+| Inventario | Existencias por lote, lotes bajo el mínimo, ajustes y lotes nuevos | Registro, consulta, modificación | stock_existencia, producto, categoria |
+| Farmacias | Sucursales por ciudad | Registro, consulta, modificación, eliminación | farmacia, ciudad, empleado |
+| Empleados | Personal por farmacia y cargo | Registro, consulta, modificación, eliminación | empleado, farmacia, cargo |
+| Turnos | Asignación de turnos por periodo; quién trabajó en qué farmacia, turno y periodo | Registro, consulta, modificación, eliminación | empleado_turno, turno, empleado, farmacia |
+| Clientes | Datos personales y cantidad de compras | Registro, consulta, modificación, eliminación | cliente, venta |
+| Descuentos | Promociones y su vigencia por producto y ciudad | Registro, consulta, modificación, eliminación | descuento, descuento_producto, producto, ciudad |
+| Planillas | Boletas mensuales con antigüedad (5 % por año) y total calculados | Registro, consulta, modificación, eliminación | salario, empleado, cargo, farmacia |
+| Usuarios | Altas, rol, empleado asociado, estado y cambio de contraseña | Registro, consulta, modificación, eliminación | usuario, rol, empleado |
+| Bitácoras | Historial de ventas, precios y stock, y auditoría del sistema | Consulta | bitacora_venta, bitacora_precio, bitacora_stock, auditoria_sistema, usuario |
+
+## Cómo se usan los triggers de la Fase 3
+
+El sistema no repite en JavaScript lo que ya hace la base: inserta y actualiza, y deja que los triggers validen y registren.
+
+- **Venta:** el backend inserta la venta y sus detalles en **una transacción**.
+  - `trg_control_stock_ventas` valida el stock.
+  - `trg_actualizar_inventario` lo descuenta, empezando por el lote que vence primero.
+  - `trg_bitacora_ventas` y `trg_bitacora_venta_total` registran la venta y su monto.
+  - Si un producto no tiene stock, el trigger lanza el error, **se deshace toda la venta** y la pantalla muestra el mensaje del trigger.
+- **Precio:** si el precio es 0 o menor, `trg_validar_precio_venta` lo rechaza. Si el precio cambia, `trg_bitacora_cambio_precio` lo registra.
+- **Stock:** cada ajuste de inventario y cada venta quedan en `bitacora_stock`.
+- **Descuentos:** `trg_fecha_descuento` rechaza una fecha final anterior a la inicial.
+- **Auditoría:** cada registro, modificación y eliminación hecho desde el sistema se guarda también en `auditoria_sistema`, con el usuario que lo hizo.
+
+## Ajustes a la base (`04_ajustes_bitacoras.sql`)
+
+No cambia la estructura, porque no crea ni modifica tablas, columnas ni triggers. Solo reemplaza el código de 4 funciones con `CREATE OR REPLACE FUNCTION` y agrega una función auxiliar:
+
+1. **Usuario de las bitácoras.** Antes se guardaba `session_user`, que siempre es `postgres`, porque la aplicación se conecta con ese usuario. Ahora el backend indica en cada transacción qué usuario del sistema opera (`set_config('app.usuario', ...)`), y las bitácoras guardan `dtorrico`, `mantonio`, etc. Si nadie lo indica, por ejemplo en una consulta desde pgAdmin, se guarda `session_user` como antes.
+2. **Monto total de la venta.** Si un detalle llegaba sin subtotal, el monto de la bitácora quedaba en NULL. Ahora suma 0 en ese caso.
+
+## Pruebas
+
+`backend/test/api.test.js` tiene 16 pruebas de la API: todas las pantallas, los triggers, las bitácoras y los permisos por rol.
+
+Crean y borran datos, así que **se ejecutan sobre una copia de la base**, nunca sobre la de la presentación:
+
+```
+createdb -U postgres cadena_farmacias_test
+pg_restore -U postgres -d cadena_farmacias_test copia.backup
+```
+
+En PowerShell:
+
+```
+$env:DB_NAME="cadena_farmacias_test"; npm test
+```
+
+En Linux o macOS:
+
+```
+DB_NAME=cadena_farmacias_test npm test
+```
+
+La carpeta `capturas` tiene el recorrido completo del sistema hecho en Chrome con los tres roles.
+
+## Estructura
+
+```
+database/   ajustes a la base (04) y limpieza opcional (05)
+backend/    API: src/routes tiene una ruta por módulo; src/db.js, la conexión y las transacciones
+frontend/   React: src/pages tiene las pantallas; src/components, el menú y la tabla con formulario reutilizable
+capturas/   capturas del recorrido de prueba
+```

@@ -1,0 +1,21 @@
+{
+  "name": "farmacias-backend",
+  "version": "1.0.0",
+  "description": "API del sistema de la cadena de farmacias (Taller de Base de Datos, Fase 4)",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/api.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^4.22.3",
+    "pg": "^8.23.1"
+  }
+}
