@@ -4,24 +4,74 @@ Taller de Base de Datos, Fase 4, Parte II. Interfaces del sistema sobre la base 
 
 - **Backend:** Node.js + Express, conectado a PostgreSQL con `pg`.
 - **Frontend:** React (Vite), con el diseño del prototipo.
-- **Base de datos:** la misma de la Fase 3. No se modificó ninguna tabla, columna ni trigger, solo el código de 4 funciones de bitácora (ver *Ajustes a la base*).
+- **Base de datos:** la misma de la Fase 3. No se modificó ninguna tabla, columna ni trigger, solo el código de 4 funciones de bitácora (ver *Ajustes a la base de la Fase 3*).
 
 ## Puesta en marcha
 
-Requisitos: PostgreSQL con la base `cadena_farmacias` restaurada y Node.js 18 o superior.
+### Requisitos
 
-1. **Ajustes a la base (una sola vez).** En pgAdmin, abre el Query Tool sobre `cadena_farmacias` y ejecuta:
-   - `database/04_ajustes_bitacoras.sql`: **obligatorio**.
-1. **Configuración.** En la carpeta `backend`, copia `.env.example` como `.env` y escribe la contraseña de PostgreSQL en `DB_PASSWORD`.
-2. **Instalar y ejecutar** (desde una terminal):
+- **PostgreSQL 18** con pgAdmin 4 (el instalador de PostgreSQL ya trae pgAdmin). Anota la contraseña del usuario `postgres` que pongas al instalarlo.
+- **Node.js 18 o superior** (https://nodejs.org, versión LTS).
+
+### 1. Crear la base de datos (una sola vez)
+
+`database/00_instalar_base_completa.sql` crea **toda** la base `cadena_farmacias`: roles, tablas, datos, funciones, triggers, bitácoras, permisos y políticas, con los ajustes de bitácora ya aplicados.
+
+1. Si ya tienes una base `cadena_farmacias` de otra versión, bórrala o renómbrala en pgAdmin.
+2. En pgAdmin, selecciona la base **`postgres`** y abre **Tools → PSQL Tool**. Tiene que ser la PSQL Tool, no el Query Tool: el script usa `\connect`, que solo entiende psql.
+3. Escribe el comando con la ruta de tu carpeta, usando barras `/`:
 
    ```
-   cd backend
-   npm install
-   npm start
+   \i 'C:/ruta/Base-de-datos---farmacia/database/00_instalar_base_completa.sql'
    ```
 
-3. Abre **http://localhost:3000** en el navegador.
+4. Al terminar debe mostrar:
+
+   ```
+    tablas | triggers | usuarios | ventas
+   --------+----------+----------+--------
+        27 |        9 |       13 |   1514
+   ```
+
+### 2. Configurar la conexión (una sola vez)
+
+En la carpeta `backend`, copia `.env.example`, renombra la copia como `.env` y escribe la contraseña de `postgres` en `DB_PASSWORD`:
+
+```
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=cadena_farmacias
+DB_USER=postgres
+DB_PASSWORD=tu_contraseña
+PORT=3000
+```
+
+Si no recuerdas la contraseña, en pgAdmin puedes cambiarla con `ALTER USER postgres PASSWORD 'nueva';` desde el Query Tool. Usa solo letras y números.
+
+### 3. Instalar y ejecutar
+
+Desde una terminal (PowerShell, CMD o la de VS Code):
+
+```
+cd backend
+npm install
+npm start
+```
+
+`npm install` solo hace falta la primera vez. Cuando aparezca `Sistema de la cadena de farmacias en http://localhost:3000`, abre **http://localhost:3000** en el navegador. La terminal tiene que quedar abierta mientras se usa el sistema; para apagarlo, presiona `Ctrl + C`.
+
+### Si algo falla
+
+| Síntoma | Causa y solución |
+| --- | --- |
+| "Error interno del servidor" al iniciar sesión | El backend no puede conectarse a PostgreSQL. Abre http://localhost:3000/api/salud: si dice `"ok":false`, revisa `DB_PASSWORD` y `DB_NAME` en `backend/.env` y vuelve a ejecutar `npm start`. |
+| `ERROR: database "cadena_farmacias" already exists` | Ya existe una base con ese nombre. Bórrala o renómbrala y vuelve a ejecutar el script. |
+| `invalid command \connect` o errores de sintaxis con `\` | Se ejecutó en el Query Tool. Usa **Tools → PSQL Tool**. |
+| `could not open file` | La ruta del `\i` está mal. Usa barras `/` y comillas simples. |
+| `npm` no se reconoce | Falta instalar Node.js, o hay que cerrar y abrir la terminal después de instalarlo. |
+| `EADDRINUSE: address already in use :::3000` | El sistema ya está abierto en otra terminal. Ciérrala o cambia `PORT` en `.env`. |
+
+### Para desarrollar
 
 El frontend ya viene compilado en `frontend/dist`, y el backend lo sirve en el mismo puerto. Si modificas el frontend, vuelve a compilarlo:
 
@@ -40,12 +90,18 @@ Son los usuarios de los datos de prueba. Las contraseñas están cifradas con SH
 | Usuario | Contraseña | Rol | Farmacia |
 | --- | --- | --- | --- |
 | `admin` | `Admin2026*` | Administrador | Todas |
-| `mantonio` | `mantonio2026` | Encargado de Farmacia | FarmaVida Centro |
-| `dtorrico` | `dtorrico2026` | Cajero | FarmaVida Centro |
-| `avillarroel` | `avillarroel2026` | Encargado de Farmacia | FarmaVida Cala Cala |
-| `gclaros` | `gclaros2026` | Cajero | FarmaVida Cala Cala |
-
-El resto sigue el mismo patrón: el nombre de usuario más `2026`. El usuario `nvaca` está **inactivo** y no puede ingresar.
+| `mantonio` | `mantonio2026` | Encargado de Farmacia | FarmaVida Centro (Cochabamba) |
+| `dtorrico` | `dtorrico2026` | Cajero | FarmaVida Centro (Cochabamba) |
+| `avillarroel` | `avillarroel2026` | Encargado de Farmacia | FarmaVida Cala Cala (Cochabamba) |
+| `gclaros` | `gclaros2026` | Cajero | FarmaVida Cala Cala (Cochabamba) |
+| `fguzman` | `fguzman2026` | Encargado de Farmacia | FarmaVida San Miguel (La Paz) |
+| `wchoque` | `wchoque2026` | Cajero | FarmaVida San Miguel (La Paz) |
+| `pramos` | `pramos2026` | Encargado de Farmacia | FarmaVida El Prado (La Paz) |
+| `xparedes` | `xparedes2026` | Cajero | FarmaVida El Prado (La Paz) |
+| `smelgar` | `smelgar2026` | Encargado de Farmacia | FarmaVida Equipetrol (Santa Cruz) |
+| `djustiniano` | `djustiniano2026` | Cajero | FarmaVida Equipetrol (Santa Cruz) |
+| `nvaca` | `nvaca2026` | Encargado de Farmacia | FarmaVida Plan 3000 (Santa Cruz), **inactivo: no puede ingresar** |
+| `keguez` | `keguez2026` | Cajero | FarmaVida Plan 3000 (Santa Cruz) |
 
 ## Qué ve cada rol
 
@@ -90,9 +146,9 @@ El sistema no repite en JavaScript lo que ya hace la base: inserta y actualiza, 
 - **Descuentos:** `trg_fecha_descuento` rechaza una fecha final anterior a la inicial.
 - **Auditoría:** cada registro, modificación y eliminación hecho desde el sistema se guarda también en `auditoria_sistema`, con el usuario que lo hizo.
 
-## Ajustes a la base (`04_ajustes_bitacoras.sql`)
+## Ajustes a la base de la Fase 3
 
-No cambia la estructura, porque no crea ni modifica tablas, columnas ni triggers. Solo reemplaza el código de 4 funciones con `CREATE OR REPLACE FUNCTION` y agrega una función auxiliar:
+Ya están incluidos en `00_instalar_base_completa.sql`. No cambian la estructura, porque no crean ni modifican tablas, columnas ni triggers. Solo reemplazan el código de 4 funciones con `CREATE OR REPLACE FUNCTION` y agregan una función auxiliar:
 
 1. **Usuario de las bitácoras.** Antes se guardaba `session_user`, que siempre es `postgres`, porque la aplicación se conecta con ese usuario. Ahora el backend indica en cada transacción qué usuario del sistema opera (`set_config('app.usuario', ...)`), y las bitácoras guardan `dtorrico`, `mantonio`, etc. Si nadie lo indica, por ejemplo en una consulta desde pgAdmin, se guarda `session_user` como antes.
 2. **Monto total de la venta.** Si un detalle llegaba sin subtotal, el monto de la bitácora quedaba en NULL. Ahora suma 0 en ese caso.
@@ -103,9 +159,10 @@ No cambia la estructura, porque no crea ni modifica tablas, columnas ni triggers
 
 Crean y borran datos, así que **se ejecutan sobre una copia de la base**, nunca sobre la de la presentación:
 
-```
-createdb -U postgres cadena_farmacias_test
-pg_restore -U postgres -d cadena_farmacias_test copia.backup
+En el Query Tool de pgAdmin, sobre la base `postgres` (sin conexiones abiertas a `cadena_farmacias`):
+
+```sql
+CREATE DATABASE cadena_farmacias_test TEMPLATE cadena_farmacias;
 ```
 
 En PowerShell:
@@ -125,7 +182,7 @@ La carpeta `capturas` tiene el recorrido completo del sistema hecho en Chrome co
 ## Estructura
 
 ```
-database/   ajustes a la base (04) y limpieza opcional (05)
+database/   00_instalar_base_completa.sql: crea toda la base de datos
 backend/    API: src/routes tiene una ruta por módulo; src/db.js, la conexión y las transacciones
 frontend/   React: src/pages tiene las pantallas; src/components, el menú y la tabla con formulario reutilizable
 capturas/   capturas del recorrido de prueba
