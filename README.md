@@ -107,7 +107,9 @@ Son los usuarios de los datos de prueba. Las contraseñas están cifradas con SH
 
 - **Cajero:** Nueva venta, Historial de ventas, Inventario (solo lectura) y Clientes. Siempre trabaja con su farmacia.
 - **Encargado de farmacia:** lo del cajero, más Productos, Medicamentos, ajustes de Inventario, y Empleados y Turnos de su farmacia (solo lectura).
-- **Administrador:** todo, en todas las farmacias. Incluye Farmacias, Descuentos, Planillas, Usuarios y Bitácoras.
+- **Administrador:** todo, en todas las farmacias, menos Nueva venta: no es un empleado, así que no registra ventas. Incluye Farmacias, Descuentos, Planillas, Usuarios y Bitácoras.
+
+En una venta no se elige quién atiende: queda registrado el empleado de la cuenta con la que se ingresó.
 
 La API también lo hace cumplir: un cajero que intente ver o registrar datos de otra farmacia recibe un error 403, aunque escriba la dirección a mano.
 

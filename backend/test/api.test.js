@@ -193,8 +193,10 @@ test('ventas: registro con triggers, stock por lotes y bitácoras', async () => 
   const lotesAntes = await q('SELECT fechavencimiento, cantidad FROM stock_existencia WHERE idfarmacia = 1 AND idproducto = 2 ORDER BY fechavencimiento');
   const primerLote = lotesAntes[0].cantidad;
   const cant = primerLote + 2; // obliga a vaciar el primer lote y seguir con el siguiente
-  const r = await api('POST', '/ventas', { ...cajero(), body: { idempleado: 4, idcliente: 1, detalles: [{ idproducto: 2, cantidad: cant }, { idproducto: omep.idproducto, cantidad: 1 }] } });
+  const r = await api('POST', '/ventas', { ...cajero(), body: { idcliente: 1, detalles: [{ idproducto: 2, cantidad: cant }, { idproducto: omep.idproducto, cantidad: 1 }] } });
   assert.equal(r.status, 201, JSON.stringify(r.datos));
+  const [v] = await q('SELECT idempleado FROM venta WHERE idventa = $1', [r.datos.idventa]);
+  assert.equal(v.idempleado, 4, 'atiende el empleado de la cuenta (dtorrico)');
   const esperado = Math.round((ibu.precioventa * cant * (1 - ibu.descuento / 100) + omep.precioventa * (1 - omep.descuento / 100)) * 100) / 100;
   assert.equal(r.datos.total, esperado);
   const lotes = await q('SELECT cantidad FROM stock_existencia WHERE idfarmacia = 1 AND idproducto = 2 ORDER BY fechavencimiento');
@@ -214,7 +216,7 @@ test('ventas: registro con triggers, stock por lotes y bitácoras', async () => 
 test('ventas: stock insuficiente deshace toda la venta', async () => {
   const [antes] = await q('SELECT COUNT(*)::int n FROM venta');
   const stockOmep = await q('SELECT SUM(cantidad)::int s FROM stock_existencia WHERE idfarmacia = 1 AND idproducto = 7');
-  const r = await api('POST', '/ventas', { ...cajero(), body: { idempleado: 4, detalles: [{ idproducto: 7, cantidad: 1 }, { idproducto: 1, cantidad: 100000 }] } });
+  const r = await api('POST', '/ventas', { ...cajero(), body: { detalles: [{ idproducto: 7, cantidad: 1 }, { idproducto: 1, cantidad: 100000 }] } });
   assert.equal(r.status, 400);
   assert.match(r.datos.error, /^Paracetamol 500 mg: Stock insuficiente/);
   const [despues] = await q('SELECT COUNT(*)::int n FROM venta');
@@ -224,18 +226,22 @@ test('ventas: stock insuficiente deshace toda la venta', async () => {
 });
 
 test('ventas: reglas de farmacia, empleado y descuentos', async () => {
-  assert.equal((await api('POST', '/ventas', { ...cajero(), body: { idfarmacia: 3, idempleado: 4, detalles: [{ idproducto: 7, cantidad: 1 }] } })).status, 403);
+  assert.equal((await api('POST', '/ventas', { ...cajero(), body: { idfarmacia: 3, detalles: [{ idproducto: 7, cantidad: 1 }] } })).status, 403);
+  // no se puede elegir quién atiende: se ignora el idempleado enviado y queda el de la cuenta
   const otro = await api('POST', '/ventas', { ...cajero(), body: { idempleado: 7, detalles: [{ idproducto: 7, cantidad: 1 }] } });
-  assert.equal(otro.status, 400);
-  assert.match(otro.datos.error, /no trabaja en esa farmacia/);
-  assert.equal((await api('POST', '/ventas', { ...cajero(), body: { idempleado: 4, detalles: [] } })).status, 400);
+  assert.equal(otro.status, 201, JSON.stringify(otro.datos));
+  assert.equal((await q('SELECT idempleado FROM venta WHERE idventa = $1', [otro.datos.idventa]))[0].idempleado, 4);
+  // el administrador no es un empleado: no registra ventas
+  assert.equal((await api('POST', '/ventas', { ...admin(), body: { idfarmacia: 1, detalles: [{ idproducto: 7, cantidad: 1 }] } })).status, 403);
+  assert.equal((await api('POST', '/ventas', { ...cajero(), body: { detalles: [] } })).status, 400);
   // un descuento vigente hoy en Cochabamba se aplica solo
   const hoy = (await q('SELECT CURRENT_DATE::text d'))[0].d;
   await api('POST', '/descuentos/2/productos', { ...admin(), body: { idproducto: 33, idciudad: 1, fechainicio: hoy, fechafin: hoy } });
   const p = (await api('GET', '/ventas/productos?buscar=Papel', cajero())).datos[0];
   assert.equal(p.descuento, 10);
-  const r = await api('POST', '/ventas', { ...admin(), body: { idfarmacia: 1, idempleado: 5, detalles: [{ idproducto: 33, cantidad: 2 }] } });
+  const r = await api('POST', '/ventas', { ...encargado(), body: { detalles: [{ idproducto: 33, cantidad: 2 }] } });
   assert.equal(r.status, 201);
+  assert.equal((await q('SELECT idempleado FROM venta WHERE idventa = $1', [r.datos.idventa]))[0].idempleado, 6, 'atiende mantonio');
   const d = await q('SELECT * FROM detalle_venta WHERE idventa = $1', [r.datos.idventa]);
   assert.equal(Number(d[0].descuentoaplicado), Math.round(p.precioventa * 2 * 10) / 100);
   assert.equal((await api('DELETE', `/descuentos/2/productos/33/1/${hoy}`, admin())).status, 200);

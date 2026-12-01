@@ -4,7 +4,7 @@ import { useSesion } from '../lib/sesion.jsx';
 // Menú por rol: cada opción indica qué roles la ven
 export const MENU = [
   { grupo: 'Ventas', items: [
-    { a: '/venta', texto: 'Nueva venta', roles: ['admin', 'encargado', 'cajero'] },
+    { a: '/venta', texto: 'Nueva venta', roles: ['encargado', 'cajero'] },
     { a: '/ventas', texto: 'Historial de ventas', roles: ['admin', 'encargado', 'cajero'] },
   ] },
   { grupo: 'Productos e inventario', items: [

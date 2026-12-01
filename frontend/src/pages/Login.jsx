@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useSesion } from '../lib/sesion.jsx';
+import { useSesion, inicio } from '../lib/sesion.jsx';
 import { Aviso } from '../components/comunes.jsx';
 
 export default function Login() {
@@ -17,7 +17,7 @@ export default function Login() {
     setEnviando(true);
     try {
       const u = await entrar(usuario.trim(), contrasena);
-      navegar(u.rol === 'encargado' ? '/inventario' : '/venta', { replace: true });
+      navegar(inicio(u.rol), { replace: true });
     } catch (err) {
       setError(err.message);
       setEnviando(false);

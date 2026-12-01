@@ -1,6 +1,6 @@
 import { crearRouter } from '../lib/rutas.js';
 import { pool, transaccion, siguienteId, auditar } from '../db.js';
-import { farmaciaDe, exigirFarmacia } from '../lib/auth.js';
+import { permitir, farmaciaDe, exigirFarmacia } from '../lib/auth.js';
 import { noEncontrado, invalido, ErrorApp } from '../lib/errores.js';
 import { entero, fecha } from '../lib/validar.js';
 
@@ -105,11 +105,13 @@ r.get('/:id', async (req, res) => {
  * El backend solo inserta: los triggers validan el stock (trg_control_stock_ventas),
  * lo descuentan por lotes (trg_actualizar_inventario) y llenan las bitácoras.
  * Si un producto no tiene stock suficiente, el trigger lanza el error y se deshace toda la venta.
+ * Atiende siempre el empleado de la cuenta con la que se ingresó: se ignora cualquier idempleado
+ * del cuerpo. Por eso solo venden encargados y cajeros (el administrador no es un empleado).
  */
-r.post('/', async (req, res) => {
+r.post('/', permitir('encargado', 'cajero'), async (req, res) => {
   const idfarmacia = entero(req.body.idfarmacia ?? req.usuario.idfarmacia, 'Farmacia');
   exigirFarmacia(req, idfarmacia);
-  const idempleado = entero(req.body.idempleado ?? req.usuario.idempleado, 'Empleado que atiende');
+  const idempleado = req.usuario.idempleado;
   const idcliente = req.body.idcliente ? entero(req.body.idcliente, 'Cliente') : null;
   const detalles = Array.isArray(req.body.detalles) ? req.body.detalles : [];
   if (!detalles.length) throw invalido('Agrega al menos un producto a la venta.');
@@ -122,8 +124,9 @@ r.post('/', async (req, res) => {
   const venta = await transaccion(req.usuario, async (c) => {
     const hoy = await fechaHoy(c);
     const emp = await c.query('SELECT idfarmacia FROM empleado WHERE idempleado = $1', [idempleado]);
-    if (!emp.rows[0]) throw invalido('El empleado que atiende no existe.');
-    if (emp.rows[0].idfarmacia !== idfarmacia) throw invalido('El empleado que atiende no trabaja en esa farmacia.');
+    // La sesión guarda la farmacia del momento del ingreso: si el empleado cambió de farmacia o se borró, se detecta aquí
+    if (!emp.rows[0]) throw invalido('Tu usuario ya no está asociado a un empleado. Pide al administrador que lo revise.');
+    if (emp.rows[0].idfarmacia !== idfarmacia) throw invalido('Ya no trabajas en esta farmacia. Vuelve a ingresar.');
 
     const idventa = await siguienteId(c, 'venta');
     await c.query(

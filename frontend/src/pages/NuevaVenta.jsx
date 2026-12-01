@@ -1,38 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, qs } from '../lib/api.js';
 import { useSesion, useDatos } from '../lib/sesion.jsx';
 import { bs, fecha, hoy, plural } from '../lib/formato.js';
 import { Aviso, Cabecera, SelectorFarmacia } from '../components/comunes.jsx';
 
+// Solo encargados y cajeros venden: la farmacia y quien atiende salen de la cuenta con la que se ingresó
 export default function NuevaVenta() {
   const { usuario, catalogos } = useSesion();
-  const [farmacia, setFarmacia] = useState(usuario.idfarmacia || '');
+  const farmacia = usuario.idfarmacia;
   const [busqueda, setBusqueda] = useState('');
   const [carrito, setCarrito] = useState({}); // idproducto -> cantidad
-  const [idempleado, setIdempleado] = useState(usuario.idempleado || '');
   const [idcliente, setIdcliente] = useState('');
   const [error, setError] = useState('');
   const [hecho, setHecho] = useState(null);
   const [enviando, setEnviando] = useState(false);
 
-  // El administrador no tiene farmacia propia: arranca con la primera
-  useEffect(() => {
-    if (!farmacia && catalogos?.farmacias?.length) setFarmacia(String(catalogos.farmacias[0].idfarmacia));
-  }, [catalogos, farmacia]);
-
-  const productos = useDatos(() => (farmacia ? api.get(`/ventas/productos${qs({ farmacia })}`) : Promise.resolve(null)), [farmacia]);
-  const empleados = useDatos(() => (farmacia ? api.get(`/empleados${qs({ farmacia })}`) : Promise.resolve([])), [farmacia]);
+  const productos = useDatos(() => api.get(`/ventas/productos${qs({ farmacia })}`), [farmacia]);
   const clientes = useDatos(() => api.get('/clientes'), []);
-
-  // Al cambiar de farmacia se vacía la venta y se elige a quien atiende
-  const cambiarFarmacia = (v) => { setFarmacia(v); setCarrito({}); setError(''); setHecho(null); setIdempleado(''); };
-  useEffect(() => {
-    const lista = empleados.datos || [];
-    if (lista.length && !lista.some((e) => String(e.idempleado) === String(idempleado))) {
-      setIdempleado(String(lista.find((e) => e.idempleado === usuario.idempleado)?.idempleado ?? lista[0].idempleado));
-    }
-  }, [empleados.datos, idempleado, usuario.idempleado]);
 
   const porId = useMemo(() => Object.fromEntries((productos.datos || []).map((p) => [p.idproducto, p])), [productos.datos]);
   const visibles = useMemo(() => {
@@ -64,8 +49,7 @@ export default function NuevaVenta() {
     setEnviando(true); setError(''); setHecho(null);
     try {
       const r = await api.post('/ventas', {
-        idfarmacia: Number(farmacia),
-        idempleado: Number(idempleado),
+        idfarmacia: farmacia,
         idcliente: idcliente ? Number(idcliente) : null,
         detalles: lineas.map((l) => ({ idproducto: l.idproducto, cantidad: l.cantidad })),
       });
@@ -86,7 +70,7 @@ export default function NuevaVenta() {
     <>
       <Cabecera titulo="Nueva venta" descripcion={nombreFarmacia ? `${nombreFarmacia.nombre}, ${nombreFarmacia.ciudad}. El stock que ves es el de esta farmacia.` : ''}>
         <div className="filtros">
-          <SelectorFarmacia valor={farmacia} onChange={cambiarFarmacia} />
+          <SelectorFarmacia valor={farmacia} />
           <p className="suave num" style={{ alignSelf: 'center' }}>Fecha: {fecha(hoy())}</p>
         </div>
       </Cabecera>
@@ -131,10 +115,8 @@ export default function NuevaVenta() {
         <section className="columna-lateral ticket" aria-label="Venta en curso" style={{ flexBasis: 340 }}>
           <div className="rejilla">
             <div className="campo-grupo">
-              <label htmlFor="empleado">Atiende</label>
-              <select id="empleado" className="campo" value={idempleado} onChange={(e) => setIdempleado(e.target.value)}>
-                {(empleados.datos || []).map((e) => <option key={e.idempleado} value={e.idempleado}>{e.nombre}</option>)}
-              </select>
+              <span className="etiqueta">Atiende</span>
+              <span style={{ minHeight: 44, display: 'flex', alignItems: 'center', fontWeight: 600 }}>{usuario.nombre}</span>
             </div>
             <div className="campo-grupo">
               <label htmlFor="cliente">Cliente (opcional)</label>
@@ -179,7 +161,7 @@ export default function NuevaVenta() {
           <p className="sub num" style={{ textAlign: 'right', marginTop: -8 }}>
             {lineas.length ? `${plural(lineas.length, 'producto', 'productos')}, ${plural(unidades, 'unidad', 'unidades')}${ahorro > 0 ? `, ahorro ${bs(ahorro)}` : ''}` : 'Sin productos'}
           </p>
-          <button type="button" className="boton boton-primario" style={{ minHeight: 52, fontSize: 16 }} disabled={!lineas.length || !idempleado || enviando} onClick={registrar}>
+          <button type="button" className="boton boton-primario" style={{ minHeight: 52, fontSize: 16 }} disabled={!lineas.length || enviando} onClick={registrar}>
             {enviando ? 'Registrando…' : 'Registrar venta'}
           </button>
         </section>

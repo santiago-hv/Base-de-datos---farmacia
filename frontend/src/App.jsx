@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { useSesion } from './lib/sesion.jsx';
+import { useSesion, inicio } from './lib/sesion.jsx';
 import Layout, { MENU } from './components/Layout.jsx';
 import Login from './pages/Login.jsx';
 import NuevaVenta from './pages/NuevaVenta.jsx';
@@ -17,7 +17,6 @@ const PAGINAS = {
   '/bitacoras': Bitacoras,
 };
 
-const inicio = (rol) => (rol === 'encargado' ? '/inventario' : '/venta');
 
 /** Solo muestra la página si el rol la tiene en su menú. */
 function Protegida({ ruta }) {

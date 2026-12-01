@@ -43,6 +43,9 @@ export function SesionProvider({ children }) {
 
 export const useSesion = () => useContext(SesionContexto);
 
+/** Página de inicio de cada rol. El administrador no vende (no es un empleado): entra al historial de ventas. */
+export const inicio = (rol) => ({ encargado: '/inventario', cajero: '/venta' })[rol] || '/ventas';
+
 /** Carga datos de la API y los recarga cuando cambian las dependencias. */
 export function useDatos(cargar, deps) {
   const [datos, setDatos] = useState(null);

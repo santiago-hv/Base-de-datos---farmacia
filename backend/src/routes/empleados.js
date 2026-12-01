@@ -17,7 +17,7 @@ const datos = (b) => ({
   idcargo: entero(b.idcargo, 'Cargo'),
 });
 
-// Lista (el cajero y el encargado ven solo los de su farmacia; el cajero la usa para elegir quién atiende)
+// Lista (el cajero y el encargado ven solo los de su farmacia; el cajero la usa para filtrar el historial de ventas)
 r.get('/', async (req, res) => {
   const farmacia = farmaciaDe(req, req.query.farmacia);
   const buscar = `%${(req.query.buscar || '').trim()}%`;
